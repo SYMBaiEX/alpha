@@ -1,13 +1,12 @@
-name: Android emulator evidence
+name: Android emulator evidence for PR 1932
 
 # Nightly on the default branch and on manual dispatch, never on a pull request.
 # Builds the launcher debug and instrumentation APKs on Node 26 + pnpm and runs the
 # instrumentation suite on a hosted x86_64 Android 35 SDK emulator.
 # Produces emulator-class evidence only — never a distributable release or device acceptance.
 on:
-  schedule:
-    - cron: "17 7 * * *"
-  workflow_dispatch:
+  push:
+    branches: [codex/verify-clock-1932-android]
 
 permissions:
   contents: read
@@ -19,6 +18,7 @@ concurrency:
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
+  ALPHA_VERIFY_SHA: c6de9da7296a9041bbdfc712b4464dfa0f83778e
 
 jobs:
   emulator:
@@ -34,7 +34,10 @@ jobs:
           df -h "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7
         with:
+          ref: ${{ env.ALPHA_VERIFY_SHA }}
           persist-credentials: false
+      - name: Verify the PR checkout
+        run: test "$(git rev-parse HEAD)" = "$ALPHA_VERIFY_SHA"
       - uses: ./.github/actions/setup
         with:
           job: android-emulator
@@ -69,8 +72,6 @@ jobs:
         id: build
         timeout-minutes: 150
         env:
-          TELEGRAM_API_ID: ${{ vars.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
           ELIZA_DEV_ALLOW_TEST_MOCKS: ""
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m"
         run: pnpm --filter @repo/app android build --release
@@ -79,7 +80,7 @@ jobs:
         run: echo "manifest=$(sha256sum apps/app/artifacts/apk-manifest.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v5
         with:
-          name: android-emulator-apks-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: android-emulator-apks-${{ env.ALPHA_VERIFY_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             apps/app/artifacts/apk-manifest.json
             apps/app/artifacts/launcher-debug.apk
@@ -106,7 +107,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+            test "$(git rev-parse HEAD)" = "$ALPHA_VERIFY_SHA"
             test "$(sha256sum apps/app/artifacts/apk-manifest.json | cut -d' ' -f1)" = "${{ steps.freeze.outputs.manifest }}"
             mkdir -p test-results/android-instrumentation
             adb install -r apps/app/artifacts/launcher-debug.apk
@@ -117,7 +118,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: android-emulator-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: android-emulator-evidence-${{ env.ALPHA_VERIFY_SHA }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             apps/app/artifacts/apk-manifest.json
             test-results/android-instrumentation/
