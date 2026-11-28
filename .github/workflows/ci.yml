@@ -1,12 +1,10 @@
-name: ci
+name: Repo-wide verification for PR 1930
 
 # The tool project runs its root checks alongside the three self-test jobs.
 # Consumer verification can precompute root simulations on four runners.
 on:
-  pull_request:
-    branches: [main, develop]
   push:
-    branches: [main, develop]
+    branches: [codex/verify-clock-1930-repo]
 
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_attempt == '1' && github.ref || github.run_id }}
@@ -14,6 +12,7 @@ concurrency:
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"
+  ALPHA_VERIFY_SHA: 37093dd653e263a0e214cd04dff6716004cb4b66
 
 permissions:
   contents: read
@@ -30,12 +29,15 @@ jobs:
         include:
           - name: verify
             tasks: //#no-bun build typecheck test test:browser check //#lint:js //#lint:css //#analyze //#selftest:docs //#selftest:examples
-    environment: &cache-environment ${{ github.event_name == 'push' && 'turbo-cache-publish' || 'turbo-cache-read' }}
     env: &cache-env
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && (github.event_name == 'push' && 'local:rw,remote:rw' || 'local:rw,remote:r') || 'local:rw' }}
+      TURBO_CACHE: local:rw
     steps: &verification-steps
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ALPHA_VERIFY_SHA }}
+          persist-credentials: false
+      - name: Verify the PR checkout
+        run: test "$(git rev-parse HEAD)" = "$ALPHA_VERIFY_SHA"
       - id: setup
         uses: ./.github/actions/setup
         with:
@@ -344,6 +346,11 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ALPHA_VERIFY_SHA }}
+          persist-credentials: false
+      - name: Verify the PR checkout
+        run: test "$(git rev-parse HEAD)" = "$ALPHA_VERIFY_SHA"
       - uses: ./.github/actions/setup
         with:
           job: simulate-${{ matrix.shard }}
@@ -545,7 +552,6 @@ jobs:
             tasks: //#selftest:tools:b
           - name: selftest-rest
             tasks: //#selftest:tools:rest
-    environment: *cache-environment
     env: *cache-env
     steps: *verification-steps
 
@@ -556,6 +562,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ALPHA_VERIFY_SHA }}
+          persist-credentials: false
+      - name: Verify the PR checkout
+        run: test "$(git rev-parse HEAD)" = "$ALPHA_VERIFY_SHA"
       - uses: ./.github/actions/setup
         with:
           job: android-jvm-tests
