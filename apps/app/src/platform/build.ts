@@ -1,4 +1,10 @@
 import { isTelegramApplicationId } from "@repo/deployment";
+
+declare const __ALPHA_PRODUCTION_CLOUD__: string;
+
+/** The production cloud origin embedded in this build for messaging registrations. @throws {never} */
+export const productionCloud = (): string => __ALPHA_PRODUCTION_CLOUD__;
+
 /** Whether this build was made with `ELIZA_DEV_ALLOW_TEST_MOCKS=1` (vite.config.ts exposes it to the page). @throws {never} */
 export const allowsTestMocks = (): boolean => import.meta.env.ELIZA_DEV_ALLOW_TEST_MOCKS === "1";
 
